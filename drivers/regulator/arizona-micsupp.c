@@ -34,7 +34,7 @@ struct arizona_micsupp {
 	struct regulator_dev *regulator;
 	struct regmap *regmap;
 	struct snd_soc_dapm_context **dapm;
-	const struct regulator_desc *desc;
+	unsigned int enable_reg;
 	struct device *dev;
 
 	struct regulator_consumer_supply supply;
@@ -48,11 +48,11 @@ static void arizona_micsupp_check_cp(struct work_struct *work)
 	struct arizona_micsupp *micsupp =
 		container_of(work, struct arizona_micsupp, check_cp_work);
 	struct snd_soc_dapm_context *dapm = *micsupp->dapm;
-	const struct regulator_desc *desc = micsupp->desc;
+	struct snd_soc_component *component;
 	unsigned int val;
 	int ret;
 
-	ret = regmap_read(micsupp->regmap, desc->enable_reg, &val);
+	ret = regmap_read(micsupp->regmap, micsupp->enable_reg, &val);
 	if (ret != 0) {
 		dev_err(micsupp->dev,
 			"Failed to read CP state: %d\n", ret);
@@ -60,11 +60,14 @@ static void arizona_micsupp_check_cp(struct work_struct *work)
 	}
 
 	if (dapm) {
-		if ((val & (desc->enable_mask | desc->bypass_mask)) ==
-		    desc->enable_mask)
-			snd_soc_dapm_force_enable_pin(dapm, "MICSUPP");
+		component = snd_soc_dapm_to_component(dapm);
+
+		if ((val & (ARIZONA_CPMIC_ENA | ARIZONA_CPMIC_BYPASS)) ==
+		    ARIZONA_CPMIC_ENA)
+			snd_soc_component_force_enable_pin(component,
+							   "MICSUPP");
 		else
-			snd_soc_dapm_disable_pin(dapm, "MICSUPP");
+			snd_soc_component_disable_pin(component, "MICSUPP");
 
 		snd_soc_dapm_sync(dapm);
 	}
@@ -206,6 +209,7 @@ static const struct regulator_desc madera_micsupp = {
 	.type = REGULATOR_VOLTAGE,
 	.n_voltages = 40,
 	.ops = &arizona_micsupp_ops,
+
 	.vsel_reg = MADERA_LDO2_CONTROL_1,
 	.vsel_mask = MADERA_LDO2_VSEL_MASK,
 	.enable_reg = MADERA_MIC_CHARGE_PUMP_1,
@@ -258,8 +262,9 @@ static int arizona_micsupp_common_init(struct platform_device *pdev,
 	INIT_WORK(&micsupp->check_cp_work, arizona_micsupp_check_cp);
 
 	micsupp->init_data.consumer_supplies = &micsupp->supply;
+	micsupp->supply.supply = "MICVDD";
 	micsupp->supply.dev_name = dev_name(micsupp->dev);
-	micsupp->desc = desc;
+	micsupp->enable_reg = desc->enable_reg;
 
 	config.dev = micsupp->dev;
 	config.driver_data = micsupp;
@@ -280,7 +285,8 @@ static int arizona_micsupp_common_init(struct platform_device *pdev,
 		config.init_data = &micsupp->init_data;
 
 	/* Default to regulated mode */
-	regmap_update_bits(micsupp->regmap, desc->enable_reg, desc->bypass_mask, 0);
+	regmap_update_bits(micsupp->regmap, micsupp->enable_reg,
+			   ARIZONA_CPMIC_BYPASS, 0);
 
 	micsupp->regulator = devm_regulator_register(&pdev->dev,
 						     desc,
@@ -313,8 +319,6 @@ static int arizona_micsupp_probe(struct platform_device *pdev)
 	micsupp->regmap = arizona->regmap;
 	micsupp->dapm = &arizona->dapm;
 	micsupp->dev = arizona->dev;
-
-	micsupp->supply.supply = "MICVDD";
 
 	/*
 	 * Since the chip usually supplies itself we provide some
@@ -351,8 +355,6 @@ static int madera_micsupp_probe(struct platform_device *pdev)
 	micsupp->dev = madera->dev;
 	micsupp->init_data = arizona_micsupp_ext_default;
 
-	micsupp->supply.supply = "MICVDD";
-
 	return arizona_micsupp_common_init(pdev, micsupp, &madera_micsupp,
 					   &madera->pdata.micvdd);
 }
@@ -361,7 +363,6 @@ static struct platform_driver arizona_micsupp_driver = {
 	.probe = arizona_micsupp_probe,
 	.driver		= {
 		.name	= "arizona-micsupp",
-		.probe_type = PROBE_FORCE_SYNCHRONOUS,
 	},
 };
 
@@ -369,7 +370,6 @@ static struct platform_driver madera_micsupp_driver = {
 	.probe = madera_micsupp_probe,
 	.driver		= {
 		.name	= "madera-micsupp",
-		.probe_type = PROBE_FORCE_SYNCHRONOUS,
 	},
 };
 
