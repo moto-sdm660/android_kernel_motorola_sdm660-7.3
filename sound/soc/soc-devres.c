@@ -11,9 +11,7 @@
 
 static void devm_component_release(struct device *dev, void *res)
 {
-	const struct snd_soc_component_driver **cmpnt_drv = res;
-
-	snd_soc_unregister_component_by_driver(dev, *cmpnt_drv);
+	snd_soc_unregister_component(*(struct device **)res);
 }
 
 /**
@@ -30,7 +28,7 @@ int devm_snd_soc_register_component(struct device *dev,
 			 const struct snd_soc_component_driver *cmpnt_drv,
 			 struct snd_soc_dai_driver *dai_drv, int num_dai)
 {
-	const struct snd_soc_component_driver **ptr;
+	struct device **ptr;
 	int ret;
 
 	ptr = devres_alloc(devm_component_release, sizeof(*ptr), GFP_KERNEL);
@@ -39,7 +37,7 @@ int devm_snd_soc_register_component(struct device *dev,
 
 	ret = snd_soc_register_component(dev, cmpnt_drv, dai_drv, num_dai);
 	if (ret == 0) {
-		*ptr = cmpnt_drv;
+		*ptr = dev;
 		devres_add(dev, ptr);
 	} else {
 		devres_free(ptr);
@@ -48,6 +46,11 @@ int devm_snd_soc_register_component(struct device *dev,
 	return ret;
 }
 EXPORT_SYMBOL_GPL(devm_snd_soc_register_component);
+
+static void devm_card_release(struct device *dev, void *res)
+{
+	snd_soc_unregister_card(*(struct snd_soc_card **)res);
+}
 
 /**
  * devm_snd_soc_register_card - resource managed card registration
@@ -59,40 +62,16 @@ EXPORT_SYMBOL_GPL(devm_snd_soc_register_component);
  */
 int devm_snd_soc_register_card(struct device *dev, struct snd_soc_card *card)
 {
-	card->devres_dev = dev;
-	return snd_soc_register_card(card);
-}
-EXPORT_SYMBOL_GPL(devm_snd_soc_register_card);
-
-#ifdef CONFIG_SND_SOC_GENERIC_DMAENGINE_PCM
-
-static void devm_dmaengine_pcm_release(struct device *dev, void *res)
-{
-	snd_dmaengine_pcm_unregister(*(struct device **)res);
-}
-
-/**
- * devm_snd_dmaengine_pcm_register - resource managed dmaengine PCM registration
- * @dev: The parent device for the PCM device
- * @config: Platform specific PCM configuration
- * @flags: Platform specific quirks
- *
- * Register a dmaengine based PCM device with automatic unregistration when the
- * device is unregistered.
- */
-int devm_snd_dmaengine_pcm_register(struct device *dev,
-	const struct snd_dmaengine_pcm_config *config, unsigned int flags)
-{
-	struct device **ptr;
+	struct snd_soc_card **ptr;
 	int ret;
 
-	ptr = devres_alloc(devm_dmaengine_pcm_release, sizeof(*ptr), GFP_KERNEL);
+	ptr = devres_alloc(devm_card_release, sizeof(*ptr), GFP_KERNEL);
 	if (!ptr)
 		return -ENOMEM;
 
-	ret = snd_dmaengine_pcm_register(dev, config, flags);
+	ret = snd_soc_register_card(card);
 	if (ret == 0) {
-		*ptr = dev;
+		*ptr = card;
 		devres_add(dev, ptr);
 	} else {
 		devres_free(ptr);
@@ -100,6 +79,5 @@ int devm_snd_dmaengine_pcm_register(struct device *dev,
 
 	return ret;
 }
-EXPORT_SYMBOL_GPL(devm_snd_dmaengine_pcm_register);
+EXPORT_SYMBOL_GPL(devm_snd_soc_register_card);
 
-#endif
