@@ -202,7 +202,12 @@ int msm_submitqueue_create(struct drm_device *drm, struct msm_context *ctx,
 		sz = struct_size(queue, _vm_bind_entity, 1);
 		queue = kzalloc(sz, GFP_KERNEL);
 	} else {
+#ifdef CONFIG_DRM_MSM_GPU
 		extern int enable_preemption;
+#else
+		/* the Adreno part of drm/msm, and its parameter, is not built */
+		const int enable_preemption = 0;
+#endif
 		bool preemption_supported =
 			priv->gpu->nr_rings == 1 && enable_preemption != 0;
 
