@@ -371,14 +371,14 @@ static const struct dma_heap_ops cma_heap_ops = {
 	.allocate = cma_heap_allocate,
 };
 
-static int __init __add_cma_heap(struct cma *cma, const char *name)
+static struct dma_heap *__add_cma_heap(struct cma *cma, const char *name)
 {
 	struct dma_heap_export_info exp_info;
 	struct cma_heap *cma_heap;
 
 	cma_heap = kzalloc_obj(*cma_heap);
 	if (!cma_heap)
-		return -ENOMEM;
+		return ERR_PTR(-ENOMEM);
 	cma_heap->cma = cma;
 
 	exp_info.name = name;
@@ -387,14 +387,20 @@ static int __init __add_cma_heap(struct cma *cma, const char *name)
 
 	cma_heap->heap = dma_heap_add(&exp_info);
 	if (IS_ERR(cma_heap->heap)) {
-		int ret = PTR_ERR(cma_heap->heap);
+		struct dma_heap *heap = cma_heap->heap;
 
 		kfree(cma_heap);
-		return ret;
+		return heap;
 	}
 
-	return 0;
+	return cma_heap->heap;
 }
+
+struct dma_heap *cma_heap_add(struct cma *cma, const char *name)
+{
+	return __add_cma_heap(cma, name ? name : cma_get_name(cma));
+}
+EXPORT_SYMBOL_GPL(cma_heap_add);
 
 static int __init add_cma_heaps(void)
 {
@@ -404,13 +410,13 @@ static int __init add_cma_heaps(void)
 	int ret;
 
 	if (default_cma) {
-		ret = __add_cma_heap(default_cma, DEFAULT_CMA_NAME);
+		ret = PTR_ERR_OR_ZERO(__add_cma_heap(default_cma, DEFAULT_CMA_NAME));
 		if (ret)
 			return ret;
 	}
 
 	for (i = 0; (cma = dma_contiguous_get_area_by_idx(i)) != NULL; i++) {
-		ret = __add_cma_heap(cma, cma_get_name(cma));
+		ret = PTR_ERR_OR_ZERO(__add_cma_heap(cma, cma_get_name(cma)));
 		if (ret) {
 			pr_warn("Failed to add CMA heap %s", cma_get_name(cma));
 			continue;

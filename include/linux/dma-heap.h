@@ -9,6 +9,8 @@
 #ifndef _DMA_HEAPS_H
 #define _DMA_HEAPS_H
 
+#include <linux/bits.h>
+#include <linux/err.h>
 #include <linux/types.h>
 
 struct dma_heap;
@@ -117,5 +119,27 @@ int dma_heap_bufferfd_alloc(struct dma_heap *heap, size_t len,
 			    u64 heap_flags);
 
 extern bool mem_accounting;
+
+/*
+ * dma_buf_get_flags() value of heap buffers that are mapped cached. Same bit
+ * as ION_FLAG_CACHED, for drivers written for ION buffers.
+ */
+#define DMA_HEAP_FLAG_CACHED	BIT(0)
+
+struct cma;
+
+#if IS_ENABLED(CONFIG_DMABUF_HEAPS_CMA)
+/**
+ * cma_heap_add - Export a CMA area under another heap name
+ * @cma:	CMA area to allocate from
+ * @name:	heap name, or NULL for the CMA area's name
+ */
+struct dma_heap *cma_heap_add(struct cma *cma, const char *name);
+#else
+static inline struct dma_heap *cma_heap_add(struct cma *cma, const char *name)
+{
+	return ERR_PTR(-ENODEV);
+}
+#endif
 
 #endif /* _DMA_HEAPS_H */
