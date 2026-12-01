@@ -399,6 +399,7 @@ struct smb_chip {
 
 	struct delayed_work status_change_work;
 	int cable_irq;
+	bool usb_awake;
 	bool wakeup_enabled;
 
 	struct iio_channel *usb_in_i_chan;
@@ -417,6 +418,7 @@ static enum power_supply_property smb_properties[] = {
 	POWER_SUPPLY_PROP_HEALTH,
 	POWER_SUPPLY_PROP_ONLINE,
 	POWER_SUPPLY_PROP_USB_TYPE,
+	POWER_SUPPLY_PROP_CHARGE_BEHAVIOUR,
 };
 
 static int smb_get_prop_usb_online(struct smb_chip *chip, int *val)
@@ -432,6 +434,32 @@ static int smb_get_prop_usb_online(struct smb_chip *chip, int *val)
 
 	*val = (stat & P_PATH_USE_USBIN_BIT) &&
 	       (stat & P_PATH_VALID_INPUT_POWER_SOURCE_STS_BIT);
+	return 0;
+}
+
+static int smb_get_prop_charge_behaviour(struct smb_chip *chip, int *val)
+{
+	unsigned int chg_en, usb_susp;
+	int rc;
+
+	rc = regmap_read(chip->regmap, chip->base + USBIN_CMD_IL, &usb_susp);
+	if (rc < 0)
+		return rc;
+
+	if (usb_susp & USBIN_SUSPEND_BIT) {
+		*val = POWER_SUPPLY_CHARGE_BEHAVIOUR_FORCE_DISCHARGE;
+		return 0;
+	}
+
+	rc = regmap_read(chip->regmap, chip->base + CHARGING_ENABLE_CMD,
+			 &chg_en);
+	if (rc < 0)
+		return rc;
+
+	*val = (chg_en & CHARGING_ENABLE_CMD_BIT) ?
+		POWER_SUPPLY_CHARGE_BEHAVIOUR_AUTO :
+		POWER_SUPPLY_CHARGE_BEHAVIOUR_INHIBIT_CHARGE;
+
 	return 0;
 }
 
@@ -592,7 +620,7 @@ static void smb_status_change_work(struct work_struct *work)
 		current_ua = CDP_CURRENT_UA;
 		break;
 	case POWER_SUPPLY_USB_TYPE_DCP:
-		current_ua = DCP_CURRENT_UA;
+		current_ua = chip->batt_info->constant_charge_current_max_ua;
 		break;
 	case POWER_SUPPLY_USB_TYPE_SDP:
 	default:
@@ -607,12 +635,10 @@ static void smb_status_change_work(struct work_struct *work)
 static int smb_get_iio_chan(struct smb_chip *chip, struct iio_channel *chan,
 			     int *val)
 {
-	int rc;
-	union power_supply_propval status;
+	int rc, status;
 
-	rc = power_supply_get_property(chip->chg_psy, POWER_SUPPLY_PROP_STATUS,
-				       &status);
-	if (rc < 0 || status.intval != POWER_SUPPLY_STATUS_CHARGING) {
+	rc = smb_get_prop_status(chip, &status);
+	if (rc < 0 || status != POWER_SUPPLY_STATUS_CHARGING) {
 		*val = 0;
 		return 0;
 	}
@@ -682,10 +708,58 @@ static int smb_get_property(struct power_supply *psy,
 		return smb_get_prop_health(chip, &val->intval);
 	case POWER_SUPPLY_PROP_USB_TYPE:
 		return smb_apsd_get_charger_type(chip, &val->intval);
+	case POWER_SUPPLY_PROP_CHARGE_BEHAVIOUR:
+		return smb_get_prop_charge_behaviour(chip, &val->intval);
 	default:
 		dev_err(chip->dev, "invalid property: %d\n", psp);
 		return -EINVAL;
 	}
+}
+
+/*
+ * The charge behaviour is controlled by two bits:
+ *
+ *   CHARGING_ENABLE_CMD_BIT - when clear, the battery is not charged.
+ *   USBIN_SUSPEND_BIT       - when set, the USB input is suspended, forcing
+ *                             the system to run from the battery.
+ *
+ * AUTO            - normal firmware-controlled charging (input active,
+ *                   charging enabled).
+ * INHIBIT_CHARGE  - stop charging but keep the USB input active, so the
+ *                   system keeps running from the charger (battery idle).
+ * FORCE_DISCHARGE - suspend the USB input so the system drains the battery
+ *                   even while a charger is connected.
+ */
+static int smb_set_charge_behaviour(struct smb_chip *chip, int behaviour)
+{
+	unsigned int chg_en, usb_susp;
+	int rc;
+
+	switch (behaviour) {
+	case POWER_SUPPLY_CHARGE_BEHAVIOUR_AUTO:
+		chg_en = CHARGING_ENABLE_CMD_BIT;
+		usb_susp = 0;
+		break;
+	case POWER_SUPPLY_CHARGE_BEHAVIOUR_INHIBIT_CHARGE:
+		chg_en = 0;
+		usb_susp = 0;
+		break;
+	case POWER_SUPPLY_CHARGE_BEHAVIOUR_FORCE_DISCHARGE:
+		chg_en = 0;
+		usb_susp = USBIN_SUSPEND_BIT;
+		break;
+	default:
+		return -EINVAL;
+	}
+
+	rc = regmap_update_bits(chip->regmap,
+				chip->base + CHARGING_ENABLE_CMD,
+				CHARGING_ENABLE_CMD_BIT, chg_en);
+	if (rc < 0)
+		return rc;
+
+	return regmap_update_bits(chip->regmap, chip->base + USBIN_CMD_IL,
+				  USBIN_SUSPEND_BIT, usb_susp);
 }
 
 static int smb_set_property(struct power_supply *psy,
@@ -700,6 +774,8 @@ static int smb_set_property(struct power_supply *psy,
 					  USBIN_SUSPEND_BIT, !val->intval);
 	case POWER_SUPPLY_PROP_CURRENT_MAX:
 		return smb_set_current_limit(chip, val->intval);
+	case POWER_SUPPLY_PROP_CHARGE_BEHAVIOUR:
+		return smb_set_charge_behaviour(chip, val->intval);
 	default:
 		dev_err(chip->dev, "No setter for property: %d\n", psp);
 		return -EINVAL;
@@ -712,6 +788,7 @@ static int smb_property_is_writable(struct power_supply *psy,
 	switch (psp) {
 	case POWER_SUPPLY_PROP_STATUS:
 	case POWER_SUPPLY_PROP_CURRENT_MAX:
+	case POWER_SUPPLY_PROP_CHARGE_BEHAVIOUR:
 		return 1;
 	default:
 		return 0;
@@ -741,10 +818,33 @@ static irqreturn_t smb_handle_batt_overvoltage(int irq, void *data)
 	return IRQ_HANDLED;
 }
 
+/*
+ * Keep the system awake while USB is plugged in, as dwc3-msm does on
+ * msm-4.x kernels: the dwc3 controller here can't suspend while connected
+ * as a peripheral (it fails with -EAGAIN and then can't enable ep0 again,
+ * which kills adb/MTP until reboot).
+ */
+static void smb_update_usb_wakeup(struct smb_chip *chip)
+{
+	int usb_online = 0;
+
+	if (smb_get_prop_usb_online(chip, &usb_online))
+		return;
+
+	if (usb_online && !chip->usb_awake) {
+		pm_stay_awake(chip->dev);
+		chip->usb_awake = true;
+	} else if (!usb_online && chip->usb_awake) {
+		pm_relax(chip->dev);
+		chip->usb_awake = false;
+	}
+}
+
 static irqreturn_t smb_handle_usb_plugin(int irq, void *data)
 {
 	struct smb_chip *chip = data;
 
+	smb_update_usb_wakeup(chip);
 	power_supply_changed(chip->chg_psy);
 
 	schedule_delayed_work(&chip->status_change_work,
@@ -754,6 +854,15 @@ static irqreturn_t smb_handle_usb_plugin(int irq, void *data)
 }
 
 static irqreturn_t smb_handle_usb_icl_change(int irq, void *data)
+{
+	struct smb_chip *chip = data;
+
+	power_supply_changed(chip->chg_psy);
+
+	return IRQ_HANDLED;
+}
+
+static irqreturn_t smb_handle_chg_state_change(int irq, void *data)
 {
 	struct smb_chip *chip = data;
 
@@ -777,13 +886,14 @@ static irqreturn_t smb_handle_wdog_bark(int irq, void *data)
 	return IRQ_HANDLED;
 }
 
+/* usb_types is a bitmask since 6.10 */
+#define SMB_USB_TYPES (BIT(POWER_SUPPLY_USB_TYPE_SDP) | BIT(POWER_SUPPLY_USB_TYPE_CDP) | \
+		       BIT(POWER_SUPPLY_USB_TYPE_DCP) | BIT(POWER_SUPPLY_USB_TYPE_UNKNOWN))
+
 static const struct power_supply_desc smb_psy_desc = {
 	.name = "pmi8998_charger",
 	.type = POWER_SUPPLY_TYPE_USB,
-	.usb_types = BIT(POWER_SUPPLY_USB_TYPE_SDP) |
-		     BIT(POWER_SUPPLY_USB_TYPE_CDP) |
-		     BIT(POWER_SUPPLY_USB_TYPE_DCP) |
-		     BIT(POWER_SUPPLY_USB_TYPE_UNKNOWN),
+	.usb_types = SMB_USB_TYPES,
 	.properties = smb_properties,
 	.num_properties = ARRAY_SIZE(smb_properties),
 	.get_property = smb_get_property,
@@ -887,14 +997,6 @@ static const struct smb_init_register smb_init_seq[] = {
 	{ .addr = PRE_CHARGE_CURRENT_CFG,
 	  .mask = PRE_CHARGE_CURRENT_SETTING_MASK,
 	  .val = 500000 / CURRENT_SCALE_FACTOR },
-	/*
-	 * This overrides all of the current limit options exposed to userspace
-	 * and prevents the device from pulling more than ~1A. This is done
-	 * to minimise potential fire hazard risks.
-	 */
-	{ .addr = FAST_CHARGE_CURRENT_CFG,
-	  .mask = FAST_CHARGE_CURRENT_SETTING_MASK,
-	  .val = 1000000 / CURRENT_SCALE_FACTOR },
 };
 
 static int smb_init_hw(struct smb_chip *chip)
@@ -949,6 +1051,16 @@ static int smb_init_irq(struct smb_chip *chip, int *irq, const char *name,
 		*irq = irqnum;
 
 	return 0;
+}
+
+static void smb_clear_wakeup(void *dev)
+{
+	device_init_wakeup(dev, false);
+}
+
+static void smb_clear_wake_irq(void *dev)
+{
+	dev_pm_clear_wake_irq(dev);
 }
 
 static int smb_probe(struct platform_device *pdev)
@@ -1028,6 +1140,8 @@ static int smb_probe(struct platform_device *pdev)
 	if (rc)
 		return dev_err_probe(chip->dev, rc,
 				     "Failed to get battery info\n");
+	if (chip->batt_info->constant_charge_current_max_ua == -EINVAL)
+		chip->batt_info->constant_charge_current_max_ua = DCP_CURRENT_UA;
 
 	rc = devm_delayed_work_autocancel(chip->dev, &chip->status_change_work,
 					  smb_status_change_work);
@@ -1035,12 +1149,11 @@ static int smb_probe(struct platform_device *pdev)
 		return dev_err_probe(chip->dev, rc,
 				     "Failed to init status change work\n");
 
-	if (power_supply_battery_info_has_prop(chip->batt_info,
-					       POWER_SUPPLY_PROP_CONSTANT_CHARGE_VOLTAGE_MAX)) {
+	/* 6.1 has no power_supply_battery_info_has_prop(): unset is -EINVAL */
+	if (chip->batt_info->constant_charge_voltage_max_uv != -EINVAL) {
 		float_voltage_uv =
 			chip->batt_info->constant_charge_voltage_max_uv;
-	} else if (power_supply_battery_info_has_prop(chip->batt_info,
-					      POWER_SUPPLY_PROP_VOLTAGE_MAX_DESIGN)) {
+	} else if (chip->batt_info->voltage_max_design_uv != -EINVAL) {
 		float_voltage_uv = chip->batt_info->voltage_max_design_uv;
 	} else {
 		dev_warn(chip->dev, "No battery float voltage; preserving hardware setting\n");
@@ -1081,15 +1194,54 @@ skip_float_voltage:
 	if (rc < 0)
 		return rc;
 
-	devm_device_init_wakeup(chip->dev);
+	/* Optional: not every device tree lists it */
+	irq = platform_get_irq_byname_optional(pdev, "chg-state-change");
+	if (irq > 0) {
+		rc = devm_request_threaded_irq(chip->dev, irq, NULL,
+					       smb_handle_chg_state_change,
+					       IRQF_ONESHOT, "chg-state-change",
+					       chip);
+		if (rc < 0)
+			return dev_err_probe(chip->dev, rc,
+					     "Couldn't request irq chg-state-change\n");
+	} else if (irq != -ENXIO) {
+		return dev_err_probe(chip->dev, irq,
+				     "Couldn't get irq chg-state-change\n");
+	}
 
-	rc = devm_pm_set_wake_irq(chip->dev, chip->cable_irq);
+	/* 6.1 has no devm_device_init_wakeup() / devm_pm_set_wake_irq() */
+	device_init_wakeup(chip->dev, true);
+	rc = devm_add_action_or_reset(chip->dev, smb_clear_wakeup, chip->dev);
+	if (rc < 0)
+		return rc;
+
+	rc = dev_pm_set_wake_irq(chip->dev, chip->cable_irq);
+	if (!rc)
+		rc = devm_add_action_or_reset(chip->dev, smb_clear_wake_irq,
+					      chip->dev);
 	if (rc < 0)
 		return dev_err_probe(chip->dev, rc, "Couldn't set wake irq\n");
 
 	devm_remove_action(chip->dev, smb_restore_charge_enable, chip);
 
 	platform_set_drvdata(pdev, chip);
+
+	/* Booted with the cable already in: no plugin interrupt for that */
+	smb_update_usb_wakeup(chip);
+
+	/*
+	 * This overrides all of the other current limits and is expected
+	 * to be used for setting limits based on temperature. We set some
+	 * relatively safe default value while still allowing a comfortably
+	 * fast charging rate. Once temperature monitoring is hooked up we
+	 * would expect this to be changed dynamically based on temperature
+	 * reporting.
+	 */
+	rc = regmap_write(chip->regmap, chip->base + FAST_CHARGE_CURRENT_CFG,
+			  1950000 / CURRENT_SCALE_FACTOR);
+	if (rc < 0)
+		return dev_err_probe(chip->dev, rc,
+				     "Couldn't write fast charge current cfg");
 
 	/* Initialise charger state */
 	schedule_delayed_work(&chip->status_change_work, 0);
