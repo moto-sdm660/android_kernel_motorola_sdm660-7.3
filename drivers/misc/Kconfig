@@ -616,6 +616,13 @@ source "drivers/misc/rp1/Kconfig"
 source "drivers/misc/issei/Kconfig"
 
 source "drivers/misc/qseecom/Kconfig"
+config TPS61280
+	tristate "TI TPS61280 configuration (Motorola)"
+	depends on I2C
+	select REGMAP_I2C
+	help
+	  Basic configuration of the TI TPS61280 boost converter on payton.
+
 source "drivers/misc/utag/Kconfig"
 
 endmenu
