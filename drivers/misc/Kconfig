@@ -616,4 +616,6 @@ source "drivers/misc/rp1/Kconfig"
 source "drivers/misc/issei/Kconfig"
 
 source "drivers/misc/qseecom/Kconfig"
+source "drivers/misc/utag/Kconfig"
+
 endmenu
