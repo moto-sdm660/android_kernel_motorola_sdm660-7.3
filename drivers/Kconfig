@@ -255,4 +255,6 @@ source "drivers/resctrl/Kconfig"
 
 source "drivers/mmi_info/Kconfig"
 
+source "drivers/sensors/Kconfig"
+
 endmenu
