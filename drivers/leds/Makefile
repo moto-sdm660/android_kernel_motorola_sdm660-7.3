@@ -127,3 +127,6 @@ obj-y					+= blink/
 
 # Simatic LED drivers
 obj-y					+= simatic/
+
+# Qualcomm downstream flash LED
+obj-$(CONFIG_LEDS_QPNP_FLASH_V2)	+= leds-qpnp-flash-v2.o leds-qpnp-flash-common.o
