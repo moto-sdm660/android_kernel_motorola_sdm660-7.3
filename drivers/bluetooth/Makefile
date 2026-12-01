@@ -54,3 +54,5 @@ hci_uart-objs				:= $(hci_uart-y)
 btusb-y				:= btusb_main.o
 
 CONTEXT_ANALYSIS := y
+
+obj-$(CONFIG_MSM_BT_POWER)	+= bluetooth-power.o
