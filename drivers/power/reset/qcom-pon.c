@@ -150,7 +150,25 @@ static struct platform_driver qcom_pon_driver = {
 		.of_match_table = qcom_pon_id_table,
 	},
 };
-module_platform_driver(qcom_pon_driver);
+
+/*
+ * Register early: the warm reset is only set once this driver has bound, and
+ * a panic or a watchdog bite before that resets the SoC the way the
+ * bootloader left it (a hard reset, which powers the DDR down and takes
+ * pstore with it). The device appears when the SPMI bus does, 1.4 s into
+ * the boot; at device_initcall time it was bound at 2.0 s.
+ */
+static int __init qcom_pon_driver_init(void)
+{
+	return platform_driver_register(&qcom_pon_driver);
+}
+subsys_initcall(qcom_pon_driver_init);
+
+static void __exit qcom_pon_driver_exit(void)
+{
+	platform_driver_unregister(&qcom_pon_driver);
+}
+module_exit(qcom_pon_driver_exit);
 
 MODULE_DESCRIPTION("Qualcomm Power On driver");
 MODULE_LICENSE("GPL v2");
