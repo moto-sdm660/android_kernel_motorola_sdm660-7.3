@@ -265,9 +265,11 @@ struct drm_framebuffer *msm_framebuffer_create(struct drm_device *dev,
 #ifdef CONFIG_DRM_MSM_KMS_FBDEV
 int msm_fbdev_driver_fbdev_probe(struct drm_fb_helper *helper,
 				 struct drm_fb_helper_surface_size *sizes);
+void msm_fbdev_show_splash(struct drm_device *dev);
 #define MSM_FBDEV_DRIVER_OPS \
 	.fbdev_probe = msm_fbdev_driver_fbdev_probe
 #else
+static inline void msm_fbdev_show_splash(struct drm_device *dev) { }
 #define MSM_FBDEV_DRIVER_OPS \
 	.fbdev_probe = NULL
 #endif

@@ -385,4 +385,5 @@ void msm_drm_kms_post_init(struct device *dev)
 
 	drm_kms_helper_poll_init(ddev);
 	drm_client_setup(ddev, NULL);
+	msm_fbdev_show_splash(ddev);
 }
