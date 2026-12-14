@@ -406,6 +406,16 @@ static int dwc3_qcom_resume(struct dwc3_qcom *qcom, bool wakeup)
 	 */
 	if (qcom->select_utmi_clk)
 		dwc3_qcom_select_utmi_clk(qcom);
+
+	/*
+	 * The VBUS override that goes with the device role lives there too.
+	 * Nothing sets it again until the role changes, so the controller
+	 * never sees a session after the first system suspend and stays
+	 * disconnected: put it back.
+	 */
+	if (qcom->current_role == USB_ROLE_DEVICE)
+		dwc3_qcom_vbus_override_enable(qcom, true);
+
 	qcom->is_suspended = false;
 
 	return 0;
