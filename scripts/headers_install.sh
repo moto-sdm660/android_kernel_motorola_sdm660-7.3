@@ -65,6 +65,12 @@ configs=$(sed -e '
 	d
 ' $OUTFILE)
 
+# The msm audio techpack API names some of its constants CONFIG_* (CONFIG_V2,
+# CONFIG_CACHE...): they are not Kconfig options.
+case "$INFILE" in
+*techpack/audio/include/uapi/*) configs= ;;
+esac
+
 for c in $configs
 do
 	echo "error: $INFILE: leak $c to user-space" >&2
