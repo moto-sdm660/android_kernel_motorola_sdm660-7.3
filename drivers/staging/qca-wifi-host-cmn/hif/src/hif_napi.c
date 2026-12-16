@@ -101,6 +101,8 @@ static void hif_deinit_rx_thread_napi(struct qca_napi_info *napii)
 {
 	if (!napii->rx_thread_netdev)
 		return;
+	/* It is enabled at init: 7.3 wants it disabled before the delete */
+	napi_disable(&napii->rx_thread_napi);
 	netif_napi_del(&napii->rx_thread_napi);
 	free_netdev(napii->rx_thread_netdev);
 	napii->rx_thread_netdev = NULL;
@@ -401,6 +403,9 @@ int hif_napi_destroy(struct hif_opaque_softc *hif_ctx,
 				   napii->netdev->napi_list.next);
 
 			qdf_lro_deinit(napii->lro_ctx);
+			/* 7.3 warns when an enabled NAPI is deleted */
+			if (!test_bit(NAPI_STATE_SCHED, &napii->napi.state))
+				napi_disable(&napii->napi);
 			netif_napi_del(&(napii->napi));
 			hif_deinit_rx_thread_napi(napii);
 			free_netdev(napii->netdev);
