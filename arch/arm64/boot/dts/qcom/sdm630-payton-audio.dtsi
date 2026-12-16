@@ -15,6 +15,13 @@
 		/* the msm-4.19 techpack has its own APR over this channel */
 		/delete-node/ apr;
 
+		/*
+		 * Same for FastRPC: adsprpc owns fastrpcglink-apps-dsp (the node
+		 * below), and glink would hand the channel to the first child
+		 * that names it, the mainline node added with 7.3.
+		 */
+		/delete-node/ fastrpc;
+
 		qcom,apr_tal_rpmsg {
 			qcom,glink-channels = "apr_audio_svc";
 			qcom,intents = <0x200 0x14>;
