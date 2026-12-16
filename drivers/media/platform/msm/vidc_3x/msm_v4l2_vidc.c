@@ -61,7 +61,11 @@ static int msm_v4l2_open(struct file *filp)
 		core->id, vid_dev->type);
 		return -ENOMEM;
 	}
-	clear_bit(V4L2_FL_USES_V4L2_FH, &vdev->flags);
+	/*
+	 * private_data is the instance's v4l2_fh, set up with v4l2_fh_init()
+	 * in msm_vidc_open(): leave V4L2_FL_USES_V4L2_FH set, 7.3 refuses the
+	 * open without it.
+	 */
 	filp->private_data = &(vidc_inst->event_handler);
 	trace_msm_v4l2_vidc_open_end("v4l2-vidc open end");
 	return 0;
