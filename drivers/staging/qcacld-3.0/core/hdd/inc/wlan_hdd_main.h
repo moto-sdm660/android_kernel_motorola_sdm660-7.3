@@ -45,6 +45,7 @@
  * Include files
  */
 
+#include <linux/hex.h>
 #include <linux/netdevice.h>
 #include <linux/skbuff.h>
 #include <net/cfg80211.h>

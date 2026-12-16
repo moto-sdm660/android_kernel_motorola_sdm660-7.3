@@ -315,7 +315,7 @@ static void msm_cpp_clear_timer(struct cpp_device *cpp_dev)
 
 	if (atomic_read(&cpp_timer.used)) {
 		atomic_set(&cpp_timer.used, 0);
-		del_timer(&cpp_timer.cpp_timer);
+		timer_delete(&cpp_timer.cpp_timer);
 		for (i = 0; i < MAX_CPP_PROCESSING_FRAME; i++)
 			cpp_timer.data.processed_frame[i] = NULL;
 		cpp_dev->timeout_trial_cnt = 0;
@@ -847,7 +847,7 @@ static void msm_cpp_iommu_fault_handler(struct iommu_domain *domain,
 		disable_irq(cpp_dev->irq->start);
 		if (atomic_read(&cpp_timer.used)) {
 			atomic_set(&cpp_timer.used, 0);
-			del_timer_sync(&cpp_timer.cpp_timer);
+			timer_delete_sync(&cpp_timer.cpp_timer);
 		}
 		tasklet_kill(&cpp_dev->cpp_tasklet);
 
@@ -2161,7 +2161,7 @@ dequeue_frame:
 			&cpp_timer.data.processed_frame_lock, flags);
 		if (queue_len == 0) {
 			atomic_set(&cpp_timer.used, 0);
-			del_timer(&cpp_timer.cpp_timer);
+			timer_delete(&cpp_timer.cpp_timer);
 		}
 	}
 end:

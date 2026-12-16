@@ -2290,7 +2290,7 @@ static int rmnet_ipa_ap_suspend(struct device *dev)
 	netif_stop_queue(netdev);
 
 	/* Stoppig Watch dog timer when pipe was in suspend state */
-	if (del_timer(&netdev->watchdog_timer))
+	if (timer_delete(&netdev->watchdog_timer))
 		dev_put(netdev);
 
 	ipa_rm_release_resource(IPA_RM_RESOURCE_WWAN_0_PROD);

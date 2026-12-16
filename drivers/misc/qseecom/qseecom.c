@@ -1889,7 +1889,7 @@ static int qseecom_scale_bus_bandwidth_timer(uint32_t mode)
 			pr_err("Failed to decrease clk ref count.\n");
 			goto err_scale_timer;
 		}
-		del_timer_sync(&(qseecom.bw_scale_down_timer));
+		timer_delete_sync(&(qseecom.bw_scale_down_timer));
 		qseecom.timer_running = false;
 	}
 err_scale_timer:
@@ -9340,7 +9340,7 @@ static void qseecom_deinit_bus(void)
 	msm_bus_scale_client_update_request(qseecom.qsee_perf_client, 0);
 	msm_bus_scale_unregister_client(qseecom.qsee_perf_client);
 	cancel_work_sync(&qseecom.bw_inactive_req_ws);
-	del_timer_sync(&qseecom.bw_scale_down_timer);
+	timer_delete_sync(&qseecom.bw_scale_down_timer);
 }
 
 static int qseecom_send_app_region(struct platform_device *pdev)
@@ -9822,7 +9822,7 @@ static int qseecom_suspend(struct platform_device *pdev, pm_message_t state)
 			clk_disable_unprepare(qclk->ce_bus_clk);
 	}
 
-	del_timer_sync(&(qseecom.bw_scale_down_timer));
+	timer_delete_sync(&(qseecom.bw_scale_down_timer));
 	qseecom.timer_running = false;
 
 	mutex_unlock(&clk_access_lock);
