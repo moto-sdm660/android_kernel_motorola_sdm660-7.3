@@ -435,49 +435,49 @@
 	<1536000 3072000>,	/*  768 MHz */ \
 	<1843200 4068000>	/* 1017 MHz */
 
-&CPU0 {
+&cpu0 {
 	clocks = <&clock_cpu PERFCL_CLK>;
 	interconnects = <&gnoc MASTER_APSS_PROC &bimc SLAVE_EBI>;
 	qcom,ddr-bw = PERF_DDR_BW;
 };
 
-&CPU1 {
+&cpu1 {
 	clocks = <&clock_cpu PERFCL_CLK>;
 	interconnects = <&gnoc MASTER_APSS_PROC &bimc SLAVE_EBI>;
 	qcom,ddr-bw = PERF_DDR_BW;
 };
 
-&CPU2 {
+&cpu2 {
 	clocks = <&clock_cpu PERFCL_CLK>;
 	interconnects = <&gnoc MASTER_APSS_PROC &bimc SLAVE_EBI>;
 	qcom,ddr-bw = PERF_DDR_BW;
 };
 
-&CPU3 {
+&cpu3 {
 	clocks = <&clock_cpu PERFCL_CLK>;
 	interconnects = <&gnoc MASTER_APSS_PROC &bimc SLAVE_EBI>;
 	qcom,ddr-bw = PERF_DDR_BW;
 };
 
-&CPU4 {
+&cpu4 {
 	clocks = <&clock_cpu PWRCL_CLK>;
 	interconnects = <&gnoc MASTER_APSS_PROC &bimc SLAVE_EBI>;
 	qcom,ddr-bw = PWR_DDR_BW;
 };
 
-&CPU5 {
+&cpu5 {
 	clocks = <&clock_cpu PWRCL_CLK>;
 	interconnects = <&gnoc MASTER_APSS_PROC &bimc SLAVE_EBI>;
 	qcom,ddr-bw = PWR_DDR_BW;
 };
 
-&CPU6 {
+&cpu6 {
 	clocks = <&clock_cpu PWRCL_CLK>;
 	interconnects = <&gnoc MASTER_APSS_PROC &bimc SLAVE_EBI>;
 	qcom,ddr-bw = PWR_DDR_BW;
 };
 
-&CPU7 {
+&cpu7 {
 	clocks = <&clock_cpu PWRCL_CLK>;
 	interconnects = <&gnoc MASTER_APSS_PROC &bimc SLAVE_EBI>;
 	qcom,ddr-bw = PWR_DDR_BW;

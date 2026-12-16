@@ -1452,7 +1452,7 @@ soc {
 	cooling-maps {
 		map0 {
 			trip = <&cpu0_alert0>;
-			cooling-device = <&CPU0 THERMAL_NO_LIMIT THERMAL_NO_LIMIT>;
+			cooling-device = <&cpu0 THERMAL_NO_LIMIT THERMAL_NO_LIMIT>;
 		};
 	};
 };
@@ -1461,7 +1461,7 @@ soc {
 	cooling-maps {
 		map0 {
 			trip = <&cpu1_alert0>;
-			cooling-device = <&CPU1 THERMAL_NO_LIMIT THERMAL_NO_LIMIT>;
+			cooling-device = <&cpu1 THERMAL_NO_LIMIT THERMAL_NO_LIMIT>;
 		};
 	};
 };
@@ -1470,7 +1470,7 @@ soc {
 	cooling-maps {
 		map0 {
 			trip = <&cpu2_alert0>;
-			cooling-device = <&CPU2 THERMAL_NO_LIMIT THERMAL_NO_LIMIT>;
+			cooling-device = <&cpu2 THERMAL_NO_LIMIT THERMAL_NO_LIMIT>;
 		};
 	};
 };
@@ -1479,7 +1479,7 @@ soc {
 	cooling-maps {
 		map0 {
 			trip = <&cpu3_alert0>;
-			cooling-device = <&CPU3 THERMAL_NO_LIMIT THERMAL_NO_LIMIT>;
+			cooling-device = <&cpu3 THERMAL_NO_LIMIT THERMAL_NO_LIMIT>;
 		};
 	};
 };
@@ -1488,10 +1488,10 @@ soc {
 	cooling-maps {
 		map0 {
 			trip = <&pwr_cluster_alert0>;
-			cooling-device = <&CPU4 THERMAL_NO_LIMIT THERMAL_NO_LIMIT>,
-					 <&CPU5 THERMAL_NO_LIMIT THERMAL_NO_LIMIT>,
-					 <&CPU6 THERMAL_NO_LIMIT THERMAL_NO_LIMIT>,
-					 <&CPU7 THERMAL_NO_LIMIT THERMAL_NO_LIMIT>;
+			cooling-device = <&cpu4 THERMAL_NO_LIMIT THERMAL_NO_LIMIT>,
+					 <&cpu5 THERMAL_NO_LIMIT THERMAL_NO_LIMIT>,
+					 <&cpu6 THERMAL_NO_LIMIT THERMAL_NO_LIMIT>,
+					 <&cpu7 THERMAL_NO_LIMIT THERMAL_NO_LIMIT>;
 		};
 	};
 };
