@@ -1131,16 +1131,23 @@ static inline int vb2_bufq_init(struct msm_vidc_inst *inst,
 		enum v4l2_buf_type type, enum session_type sess)
 {
 	struct vb2_queue *q = NULL;
+	struct buf_queue *bufq;
 
 	if (type == V4L2_BUF_TYPE_VIDEO_CAPTURE_MPLANE) {
-		q = &inst->bufq[CAPTURE_PORT].vb2_bufq;
+		bufq = &inst->bufq[CAPTURE_PORT];
 	} else if (type == V4L2_BUF_TYPE_VIDEO_OUTPUT_MPLANE) {
-		q = &inst->bufq[OUTPUT_PORT].vb2_bufq;
+		bufq = &inst->bufq[OUTPUT_PORT];
 	} else {
 		dprintk(VIDC_ERR, "buf_type = %d not recognised\n", type);
 		return -EINVAL;
 	}
 
+	q = &bufq->vb2_bufq;
+	/*
+	 * 7.3 refuses a queue without a lock. Every vb2 call of this driver
+	 * is already made under bufq->lock, so hand that mutex to vb2.
+	 */
+	q->lock = &bufq->lock;
 	q->type = type;
 	q->io_modes = VB2_MMAP | VB2_USERPTR;
 	q->timestamp_flags = V4L2_BUF_FLAG_TIMESTAMP_COPY;
