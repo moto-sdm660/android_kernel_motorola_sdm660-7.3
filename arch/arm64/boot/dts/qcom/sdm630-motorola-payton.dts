@@ -1436,6 +1436,8 @@ soc {
 	watchdog@17817000 {
 		compatible = "qcom,kpss-wdt";
 		reg = <0x17817000 0x1000>;
+		/* bark: a second before the bite, so a missed pet panics with a log */
+		interrupts = <GIC_SPI 3 IRQ_TYPE_LEVEL_HIGH>;
 		clocks = <&sleep_clk>;
 		timeout-sec = <30>;
 	};
