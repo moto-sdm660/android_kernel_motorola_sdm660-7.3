@@ -496,12 +496,12 @@ static int dwc3_qcom_resume(struct dwc3_qcom *qcom, bool wakeup)
 	/*
 	 * The QSCRATCH registers live in the USB power domain and are lost
 	 * when it collapses during system suspend: select the UTMI clock and
-	 * set the VBUS override again. With an extcon, its notifier owns the
-	 * override.
+	 * set the VBUS override again. With an extcon the mode follows the
+	 * last VBUS event, so the override goes back the same way.
 	 */
 	if (qcom->select_utmi_clk)
 		dwc3_qcom_select_utmi_clk(qcom);
-	if (!qcom->edev && qcom->mode != USB_DR_MODE_HOST)
+	if (qcom->mode != USB_DR_MODE_HOST)
 		dwc3_qcom_vbus_override_enable(qcom, true);
 
 	qcom->is_suspended = false;
