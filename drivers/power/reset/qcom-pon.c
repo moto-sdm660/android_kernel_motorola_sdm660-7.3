@@ -112,6 +112,12 @@ static int qcom_pon_probe(struct platform_device *pdev)
 		 */
 		qcom_pon_set_warm_reset(pon);
 		pon->reboot_nb.notifier_call = qcom_pon_reboot_notify;
+		/*
+		 * Last: pm8941-pwrkey's reboot notifier sets the PS_HOLD
+		 * reset type too, to a hard reset unless reboot=warm, and it
+		 * registers after this one.
+		 */
+		pon->reboot_nb.priority = INT_MIN;
 		error = devm_register_reboot_notifier(&pdev->dev, &pon->reboot_nb);
 		if (error)
 			dev_warn(&pdev->dev, "no warm reset on reboot: %d\n", error);
