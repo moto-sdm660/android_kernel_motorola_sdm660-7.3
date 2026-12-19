@@ -77,10 +77,22 @@ static inline u64 rq_clock_pelt(struct rq *rq)
 	return rq->clock_pelt - rq->lost_idle_time;
 }
 
+/*
+ * clock_task scaled by the PELT multiplier: the time base clock_pelt syncs
+ * to when the rq is idle, so that a faster PELT clock never goes backwards.
+ */
+static inline u64 rq_clock_task_mult(struct rq *rq)
+{
+	lockdep_assert_rq_held(rq);
+	assert_clock_updated(rq);
+
+	return rq->clock_task_mult;
+}
+
 /* The rq is idle, we can sync to clock_task */
 static inline void _update_idle_rq_clock_pelt(struct rq *rq)
 {
-	rq->clock_pelt  = rq_clock_task(rq);
+	rq->clock_pelt  = rq_clock_task_mult(rq);
 
 	u64_u32_store(rq->clock_idle, rq_clock(rq));
 	/* Paired with smp_rmb in migrate_se_pelt_lag() */
@@ -161,9 +173,24 @@ static inline void update_idle_rq_clock_pelt(struct rq *rq)
 	 * rq's clock_task.
 	 */
 	if (util_sum >= divider)
-		rq->lost_idle_time += rq_clock_task(rq) - rq->clock_pelt;
+		rq->lost_idle_time += rq_clock_task_mult(rq) - rq->clock_pelt;
 
 	_update_idle_rq_clock_pelt(rq);
+}
+
+/*
+ * Advance the multiplied task clock and the PELT clock with it: with a
+ * multiplier of 4 the PELT half-life is 8 ms instead of 32 ms, so the
+ * utilization of a task that wakes up to draw a frame catches up with it
+ * four times sooner (what WALT gave the msm-4.19 kernels).
+ */
+static inline void update_rq_clock_task_mult(struct rq *rq, s64 delta)
+{
+	delta <<= READ_ONCE(sched_pelt_lshift);
+
+	rq->clock_task_mult += delta;
+
+	update_rq_clock_pelt(rq, delta);
 }
 
 #ifdef CONFIG_CFS_BANDWIDTH

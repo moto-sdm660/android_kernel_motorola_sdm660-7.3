@@ -517,3 +517,59 @@ bool update_other_load_avgs(struct rq *rq)
 		update_hw_load_avg(rq_clock_task(rq), rq, hw_pressure) |
 		update_irq_load_avg(rq, 0);
 }
+
+unsigned int sched_pelt_lshift __read_mostly;
+
+#ifdef CONFIG_SYSCTL
+static unsigned int sysctl_sched_pelt_multiplier = 1;
+
+/* kernel.sched_pelt_multiplier: 1, 2 or 4 (PELT half-life 32, 16 or 8 ms) */
+static int sched_pelt_multiplier(const struct ctl_table *table, int write,
+				 void *buffer, size_t *lenp, loff_t *ppos)
+{
+	static DEFINE_MUTEX(mutex);
+	unsigned int old;
+	int ret;
+
+	guard(mutex)(&mutex);
+
+	old = sysctl_sched_pelt_multiplier;
+	ret = proc_douintvec(table, write, buffer, lenp, ppos);
+	if (ret || !write)
+		return ret;
+
+	switch (sysctl_sched_pelt_multiplier) {
+	case 1:
+		WRITE_ONCE(sched_pelt_lshift, 0);
+		break;
+	case 2:
+		WRITE_ONCE(sched_pelt_lshift, 1);
+		break;
+	case 4:
+		WRITE_ONCE(sched_pelt_lshift, 2);
+		break;
+	default:
+		sysctl_sched_pelt_multiplier = old;
+		return -EINVAL;
+	}
+
+	return 0;
+}
+
+static const struct ctl_table sched_pelt_sysctls[] = {
+	{
+		.procname	= "sched_pelt_multiplier",
+		.data		= &sysctl_sched_pelt_multiplier,
+		.maxlen		= sizeof(unsigned int),
+		.mode		= 0644,
+		.proc_handler	= sched_pelt_multiplier,
+	},
+};
+
+static int __init sched_pelt_sysctl_init(void)
+{
+	register_sysctl_init("kernel", sched_pelt_sysctls);
+	return 0;
+}
+late_initcall(sched_pelt_sysctl_init);
+#endif /* CONFIG_SYSCTL */
