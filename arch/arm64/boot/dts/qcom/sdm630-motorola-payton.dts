@@ -1875,3 +1875,17 @@ soc {
 &{/thermal-zones/gpu-thermal/trips/trip-point1} {
 	temperature = <100000>;
 };
+
+/*
+ * The TZ of the Nokia 6.1 (same SoC) hangs on the CPU standby retention
+ * (0x00000002), which is requested from the very first idle on. Use only
+ * the CPU power collapse here too.
+ */
+&CPU_PD0 { domain-idle-states = <&perf_cpu_sleep_1>; };
+&CPU_PD1 { domain-idle-states = <&perf_cpu_sleep_1>; };
+&CPU_PD2 { domain-idle-states = <&perf_cpu_sleep_1>; };
+&CPU_PD3 { domain-idle-states = <&perf_cpu_sleep_1>; };
+&CPU_PD4 { domain-idle-states = <&pwr_cpu_sleep_1>; };
+&CPU_PD5 { domain-idle-states = <&pwr_cpu_sleep_1>; };
+&CPU_PD6 { domain-idle-states = <&pwr_cpu_sleep_1>; };
+&CPU_PD7 { domain-idle-states = <&pwr_cpu_sleep_1>; };
