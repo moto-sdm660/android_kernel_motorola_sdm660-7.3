@@ -484,9 +484,11 @@ void kgsl_get_fence_info(struct kgsl_drawobj_sync_event *event)
 		struct fence_info *fi = &info_ptr->fences[i];
 		int len;
 
+		rcu_read_lock();
 		len =  scnprintf(fi->name, sizeof(fi->name), "%s %s",
-			f->ops->get_driver_name(f),
-			f->ops->get_timeline_name(f));
+			dma_fence_driver_name(f),
+			dma_fence_timeline_name(f));
+		rcu_read_unlock();
 
 		/* dma_fence_ops lost fence_value_str in 7.3 */
 		if (is_kgsl_fence(f)) {
