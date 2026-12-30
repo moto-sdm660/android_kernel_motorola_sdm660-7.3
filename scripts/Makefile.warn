@@ -18,8 +18,13 @@ KBUILD_CFLAGS += -Wno-format-security
 KBUILD_CFLAGS += -Wno-trigraphs
 KBUILD_CFLAGS += -Wno-frame-address
 KBUILD_CFLAGS += $(call cc-option, -Wno-address-of-packed-member)
+# The msm drivers forward-ported from the 4.x kernels (audio, camera, vidc,
+# KGSL, qcacld...) never declared their non-static functions; ACK 6.12 only
+# warned about it at W=1. Keep it that way.
+ifneq ($(findstring 1, $(KBUILD_EXTRA_WARN)),)
 KBUILD_CFLAGS += -Wmissing-declarations
 KBUILD_CFLAGS += -Wmissing-prototypes
+endif
 
 ifneq ($(CONFIG_FRAME_WARN),0)
 KBUILD_CFLAGS += -Wframe-larger-than=$(CONFIG_FRAME_WARN)
